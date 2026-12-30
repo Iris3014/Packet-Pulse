@@ -1,8 +1,11 @@
 package analyzer
 
 import (
+	"fmt"
 	"io"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/gopacket"
@@ -11,15 +14,27 @@ import (
 )
 
 type PacketInfo struct {
-	Number             int
-	Timestamp          time.Time
-	SourceIP           string
-	DestinationIP      string
-	SourcePort         uint16
-	DestinationPort    uint16
-	Protocol           string
-	ApplicationProtocol string
-	Length             int
+	Number              int       `json:"number"`
+	Timestamp           time.Time `json:"timestamp"`
+	SourceIP            string    `json:"source_ip"`
+	DestinationIP       string    `json:"destination_ip"`
+	SourcePort          string    `json:"source_port,omitempty"`
+	DestinationPort     string    `json:"destination_port,omitempty"`
+	Protocol            string    `json:"protocol"`
+	ApplicationProtocol string    `json:"application_protocol,omitempty"`
+	Length              int       `json:"length"`
+	TCPFlags            string    `json:"tcp_flags,omitempty"`
+	DNSQuery            string    `json:"dns_query,omitempty"`
+	Info                string    `json:"info,omitempty"`
+	DecodeError         string    `json:"decode_error,omitempty"`
+}
+
+type Issue struct {
+	Severity     string `json:"severity"`
+	Title        string `json:"title"`
+	Description  string `json:"description"`
+	PacketNumber int    `json:"packet_number"`
+	Evidence     string `json:"evidence"`
 }
 
 func ReadPCAP(filePath string) ([]PacketInfo, error) {
@@ -65,21 +80,57 @@ func ReadPCAP(filePath string) ([]PacketInfo, error) {
 		if tcpLayer := packet.Layer(layers.LayerTypeTCP); tcpLayer != nil {
 			tcp := tcpLayer.(*layers.TCP)
 			info.Protocol = "TCP"
-			info.SourcePort = uint16(tcp.SrcPort)
-			info.DestinationPort = uint16(tcp.DstPort)
+			info.SourcePort = tcp.SrcPort.String()
+			info.DestinationPort = tcp.DstPort.String()
+
+			var flags []string
+			if tcp.SYN {
+				flags = append(flags, "SYN")
+			}
+			if tcp.ACK {
+				flags = append(flags, "ACK")
+			}
+			if tcp.FIN {
+				flags = append(flags, "FIN")
+			}
+			if tcp.RST {
+				flags = append(flags, "RST")
+			}
+			if tcp.PSH {
+				flags = append(flags, "PSH")
+			}
+			if tcp.URG {
+				flags = append(flags, "URG")
+			}
+			info.TCPFlags = strings.Join(flags, " ")
+			info.Info = fmt.Sprintf("Seq=%d Ack=%d", tcp.Seq, tcp.Ack)
 		}
 
 		if udpLayer := packet.Layer(layers.LayerTypeUDP); udpLayer != nil {
 			udp := udpLayer.(*layers.UDP)
 			info.Protocol = "UDP"
-			info.SourcePort = uint16(udp.SrcPort)
-			info.DestinationPort = uint16(udp.DstPort)
+			info.SourcePort = udp.SrcPort.String()
+			info.DestinationPort = udp.DstPort.String()
 
 			switch {
-			case info.SourcePort == 2152 || info.DestinationPort == 2152:
+			case udp.SrcPort == 2152 || udp.DstPort == 2152:
 				info.ApplicationProtocol = "GTP-U"
-			case info.SourcePort == 8805 || info.DestinationPort == 8805:
+				info.Info = "UDP port 2152 (GTP-U candidate; port-based identification)"
+			case udp.SrcPort == 8805 || udp.DstPort == 8805:
 				info.ApplicationProtocol = "PFCP"
+				info.Info = "UDP port 8805 (PFCP candidate; port-based identification)"
+			}
+		}
+
+		if dnsLayer := packet.Layer(layers.LayerTypeDNS); dnsLayer != nil {
+			dns := dnsLayer.(*layers.DNS)
+			info.Protocol = "DNS"
+			if len(dns.Questions) > 0 {
+				info.DNSQuery = string(dns.Questions[0].Name)
+				info.Info = "Query: " + info.DNSQuery
+			}
+			if dns.ResponseCode != layers.DNSResponseCodeNoErr {
+				info.Info = fmt.Sprintf("DNS response code: %d", dns.ResponseCode)
 			}
 		}
 
@@ -89,8 +140,67 @@ func ReadPCAP(filePath string) ([]PacketInfo, error) {
 			info.Protocol = "ICMPv6"
 		}
 
+		if errLayer := packet.ErrorLayer(); errLayer != nil {
+			info.DecodeError = errLayer.Error().Error()
+		}
+
 		packets = append(packets, info)
 	}
 
 	return packets, nil
+}
+
+func DetectIssues(packets []PacketInfo) []Issue {
+	var issues []Issue
+	seenTCP := make(map[string]int)
+
+	for _, packet := range packets {
+		if packet.DecodeError != "" {
+			issues = append(issues, Issue{
+				Severity:     "high",
+				Title:        "Packet decode warning",
+				Description:  "The decoder could not fully decode this packet.",
+				PacketNumber: packet.Number,
+				Evidence:     packet.DecodeError,
+			})
+		}
+
+		if packet.Protocol == "TCP" && strings.Contains(packet.TCPFlags, "RST") {
+			issues = append(issues, Issue{
+				Severity:     "medium",
+				Title:        "TCP reset observed",
+				Description:  "A TCP reset was present. This can indicate an aborted or rejected connection; inspect surrounding packets for context.",
+				PacketNumber: packet.Number,
+				Evidence:     packet.SourceIP + ":" + packet.SourcePort + " -> " + packet.DestinationIP + ":" + packet.DestinationPort,
+			})
+		}
+
+		if packet.Length > 1500 {
+			issues = append(issues, Issue{
+				Severity:     "low",
+				Title:        "Large captured frame",
+				Description:  "Captured frame exceeds the common 1500-byte Ethernet MTU. Jumbo frames or capture/link-layer differences may explain this.",
+				PacketNumber: packet.Number,
+				Evidence:     strconv.Itoa(packet.Length) + " bytes",
+			})
+		}
+
+		if packet.Protocol == "TCP" && strings.TrimSpace(packet.TCPFlags) == "ACK" {
+			key := packet.SourceIP + ":" + packet.SourcePort + ">" +
+				packet.DestinationIP + ":" + packet.DestinationPort + "|" + packet.Info
+			if previous, ok := seenTCP[key]; ok {
+				issues = append(issues, Issue{
+					Severity:     "low",
+					Title:        "Repeated TCP ACK pattern",
+					Description:  "An identical ACK sequence/acknowledgment pattern was observed more than once. This is a heuristic, not proof of packet loss.",
+					PacketNumber: packet.Number,
+					Evidence:     "Similar packet: #" + strconv.Itoa(previous),
+				})
+			} else {
+				seenTCP[key] = packet.Number
+			}
+		}
+	}
+
+	return issues
 }
