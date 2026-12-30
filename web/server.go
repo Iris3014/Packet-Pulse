@@ -2,11 +2,13 @@ package web
 
 import (
 	"embed"
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/Iris3014/Packet-Pulse/analyzer"
 )
@@ -30,7 +32,12 @@ func NewHandler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		http.ServeFileFS(w, r, assets, "index.html")
+		data, err := assets.ReadFile("index.html")
+		if err != nil {
+			http.Error(w, "dashboard asset unavailable", http.StatusInternalServerError)
+			return
+		}
+		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(data))
 	})
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
