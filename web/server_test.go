@@ -22,7 +22,7 @@ func TestHealthEndpoint(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "`status`") && !strings.Contains(rec.Body.String(), "`ok`") {
+	if !strings.Contains(rec.Body.String(), `"status":"ok"`) {
 		t.Fatalf("unexpected health response: %s", rec.Body.String())
 	}
 }
@@ -45,6 +45,17 @@ func TestDashboardIsServed(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "PacketPulse") {
 		t.Fatal("dashboard HTML was not served")
+	}
+}
+
+func TestAnalyzeRejectsMalformedPCAP(t *testing.T) {
+	body, contentType := multipartBody(t, "broken.pcap", []byte("not a valid pcap"))
+	req := httptest.NewRequest(http.MethodPost, "/api/analyze", body)
+	req.Header.Set("Content-Type", contentType)
+	rec := httptest.NewRecorder()
+	NewHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -82,6 +93,16 @@ func TestAnalyzeAcceptsEmptyClassicPCAP(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil { t.Fatal(err) }
 	if result.TotalPackets != 0 || result.TotalBytes != 0 || len(result.Issues) != 0 {
 		t.Fatalf("unexpected empty capture result: %+v", result)
+	}
+}
+
+func TestAnalyzeRequiresCaptureField(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/analyze", strings.NewReader("no multipart capture"))
+	req.Header.Set("Content-Type", "text/plain")
+	rec := httptest.NewRecorder()
+	NewHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rec.Code)
 	}
 }
 
