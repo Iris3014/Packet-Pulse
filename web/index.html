@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PacketPulse | Network Capture Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#090e19;--panel:#111a2b;--line:#223149;--muted:#91a1b8;--text:#edf4ff;--cyan:#4bd8e8;--red:#ff7c87}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 75% -10%,#172b49 0,transparent 35%),var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
+.shell{max-width:1240px;margin:auto;padding:30px 24px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:34px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#1d9bb6,#465fd6);display:grid;place-items:center;font-weight:800;font-size:20px}
+h1{font-size:21px;margin:0}.sub{color:var(--muted);font-size:12px}.status{border:1px solid #245346;background:#102b29;color:#80e3bb;padding:7px 11px;border-radius:99px;font-size:12px}
+.hero{margin-bottom:22px}.eyebrow{color:var(--cyan);text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700}.hero h2{font-size:clamp(26px,4vw,38px);margin:7px 0 4px}.hero p{margin:0;color:var(--muted)}
+.upload{border:1px dashed #3c587b;background:linear-gradient(120deg,#111d31,#101827);border-radius:16px;padding:24px;display:flex;align-items:center;justify-content:space-between;gap:20px;margin:24px 0}
+.upload strong{display:block;font-size:15px;margin-bottom:4px}.upload p{margin:0;color:var(--muted);font-size:12px}.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+input[type=file]{max-width:220px;color:var(--muted);font-size:12px}button{border:0;border-radius:9px;padding:11px 17px;background:var(--cyan);color:#06141c;font-weight:750;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+.message{min-height:22px;color:var(--muted);margin:8px 0 16px}.message.error{color:var(--red)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}.card,.panel{background:linear-gradient(145deg,#131f32,#0f1828);border:1px solid var(--line);border-radius:14px}
+.card{padding:17px}.card span{color:var(--muted);font-size:12px}.card strong{display:block;font-size:25px;margin-top:5px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr);gap:15px}.panel{padding:18px;min-width:0}.panel h3{font-size:14px;margin:0 0 15px}
+.bars{display:grid;gap:12px}.barrow{display:grid;grid-template-columns:70px 1fr 36px;gap:10px;align-items:center;font-size:12px}.bartrack{height:8px;border-radius:99px;background:#202e43;overflow:hidden}.barfill{height:100%;border-radius:99px;background:linear-gradient(90deg,#328bb9,var(--cyan));width:0}
+.tablepanel{margin-top:15px}.tablepanel h3{display:flex;justify-content:space-between;gap:12px}.tablepanel small{color:var(--muted);font-weight:400}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid #1c2a3e}th{background:#101a2b;color:#9db0ca;font-weight:600}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#17243a}
+.empty{color:var(--muted);padding:26px 4px;text-align:center}.footer{margin-top:20px;color:#72849e;font-size:11px}
+@media(max-width:760px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.upload{align-items:flex-start;flex-direction:column}.top{align-items:flex-start}}
+</style></head>
+<body><main class="shell">
+<header class="top"><div class="brand"><div class="logo">P</div><div><h1>PacketPulse</h1><div class="sub">NETWORK PACKET ANALYZER</div></div></div><div class="status">● Local analysis</div></header>
+<section class="hero"><div class="eyebrow">Traffic intelligence</div><h2>See what’s happening on your network.</h2><p>Upload a Wireshark PCAP capture to inspect packets and traffic distribution.</p></section>
+<section class="upload"><div><strong>Analyze a packet capture</strong><p>Classic .pcap files · Maximum upload size 25 MiB · Processed locally by this Go server</p></div><div class="actions"><input id="file" type="file" accept=".pcap"><button id="analyze">Analyze capture</button></div></section>
+<div id="message" class="message" role="status">Choose a .pcap file to begin.</div>
+<section class="metrics"><article class="card"><span>Total packets</span><strong id="totalPackets">—</strong></article><article class="card"><span>Captured data</span><strong id="totalBytes">—</strong></article><article class="card"><span>Unique source IPs</span><strong id="sourceIPs">—</strong></article><article class="card"><span>Unique destination IPs</span><strong id="destinationIPs">—</strong></article></section>
+<section class="grid"><article class="panel"><h3>Protocol distribution</h3><div id="protocols" class="bars"><div class="empty">No capture analyzed yet.</div></div></article><article class="panel"><h3>Capture summary</h3><div id="summary" class="empty">Upload a PCAP to view its summary.</div></article></section>
+<section class="panel tablepanel"><h3>Packet details <small id="packetCount">Waiting for capture</small></h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Time</th><th>Source IP</th><th>Destination IP</th><th>Protocol</th><th>Length</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Packet details will appear here.</td></tr></tbody></table></div></section>
+<div class="footer">PacketPulse · Go + gopacket · PCAP analysis runs on your machine.</div></main>
+<script>
+const fileInput=document.getElementById('file'),button=document.getElementById('analyze'),message=document.getElementById('message');
+const fmt=n=>new Intl.NumberFormat().format(n);
+function setMessage(text,error=false){message.textContent=text;message.className=error?'message error':'message';}
+button.addEventListener('click',async()=>{
+ const file=fileInput.files[0];if(!file){setMessage('Please choose a .pcap file first.',true);return;}
+ if(!file.name.toLowerCase().endsWith('.pcap')){setMessage('Only classic .pcap files are supported.',true);return;}
+ const body=new FormData();body.append('capture',file);button.disabled=true;button.textContent='Analyzing…';setMessage('Reading packets and calculating traffic statistics…');
+ try{const response=await fetch('/api/analyze',{method:'POST',body});if(!response.ok)throw new Error(await response.text());const data=await response.json();render(data,file.name);setMessage('Analysis complete: '+file.name);}
+ catch(err){setMessage(err.message||'Could not analyze this capture.',true);}
+ finally{button.disabled=false;button.textContent='Analyze capture';}
+});
+function render(data,fileName){
+ const packets=data.packets||[],sources=new Set(packets.map(p=>p.SourceIP).filter(Boolean)),destinations=new Set(packets.map(p=>p.DestinationIP).filter(Boolean));
+ document.getElementById('totalPackets').textContent=fmt(data.total_packets);document.getElementById('totalBytes').textContent=fmt(data.total_bytes)+' B';
+ document.getElementById('sourceIPs').textContent=fmt(sources.size);document.getElementById('destinationIPs').textContent=fmt(destinations.size);
+ document.getElementById('packetCount').textContent=fmt(packets.length)+' packets · '+fileName;
+ const entries=Object.entries(data.protocol_counts||{}).sort((a,b)=>b[1]-a[1]),bars=document.getElementById('protocols');bars.replaceChildren();
+ if(!entries.length)bars.textContent='No protocol data found.';
+ entries.forEach(([name,count])=>{const row=document.createElement('div');row.className='barrow';const label=document.createElement('span');label.textContent=name;const track=document.createElement('div');track.className='bartrack';const fill=document.createElement('div');fill.className='barfill';fill.style.width=(count/Math.max(1,data.total_packets)*100)+'%';track.append(fill);const value=document.createElement('strong');value.textContent=fmt(count);row.append(label,track,value);bars.append(row);});
+ const summary=document.getElementById('summary');summary.className='';summary.replaceChildren();
+ [['Capture file',fileName],['Protocols observed',String(entries.length)],['Average packet size',packets.length?Math.round(data.total_bytes/packets.length)+' B':'0 B']].forEach(([label,value])=>{const p=document.createElement('p');p.style.margin='0 0 12px';const b=document.createElement('strong');b.textContent=value;b.style.display='block';const small=document.createElement('span');small.textContent=label;small.style.color='var(--muted)';p.append(b,small);summary.append(p);});
+ const tbody=document.getElementById('rows');tbody.replaceChildren();packets.forEach(p=>{const tr=document.createElement('tr');[p.Number,p.Timestamp?new Date(p.Timestamp).toLocaleTimeString():'—',p.SourceIP||'—',p.DestinationIP||'—',p.Protocol,p.Length].forEach(value=>{const td=document.createElement('td');td.textContent=String(value);tr.append(td);});tbody.append(tr);});
+ if(!packets.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='empty';td.textContent='No packets found.';tr.append(td);tbody.append(tr);}
+}
+</script></body></html>
