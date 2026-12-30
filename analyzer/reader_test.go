@@ -2,7 +2,7 @@ package analyzer
 
 import "testing"
 
-func TestDetectIssuesReportsTCPReset(t *testing.T) {
+func TestDeepAnalysisDetectIssuesReportsTCPReset(t *testing.T) {
 	packets := []PacketInfo{{Number: 7, Protocol: "TCP", TCPFlags: "RST ", SourceIP: "192.0.2.1", SourcePort: "443", DestinationIP: "192.0.2.2", DestinationPort: "50000"}}
 	issues := DetectIssues(packets)
 	if len(issues) != 1 { t.Fatalf("expected one finding, got %d", len(issues)) }
