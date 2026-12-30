@@ -1,18 +1,43 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"os"
+
+	"github.com/Iris3014/Packet-Pulse/analyzer"
+)
 
 func main() {
 	fmt.Println("================================")
 	fmt.Println("       Welcome to PacketPulse")
 	fmt.Println("================================")
 
-	fmt.Println("Network Packet Analyzer")
-	fmt.Println("Built with Golang and Wireshark")
+	if len(os.Args) < 2 {
+		fmt.Println("Usage: go run ./cmd <pcap-file>")
+		return
+	}
 
-	fmt.Println("\nProject Status: Initializing...")
-	fmt.Println("PCAP Analysis: Coming Soon")
-	fmt.Println("Protocol Detection: Coming Soon")
+	packets, err := analyzer.ReadPCAP(os.Args[1])
+	if err != nil {
+		fmt.Println("Error reading PCAP file:", err)
+		os.Exit(1)
+	}
 
-	fmt.Println("\nPacketPulse is ready!")
+	fmt.Println("\nPCAP Analysis Results")
+	fmt.Println("--------------------------------")
+	fmt.Printf("%-6s %-12s %-18s %-18s %-12s %-8s\n",
+		"No.", "Timestamp", "Source IP", "Destination IP", "Protocol", "Length")
+
+	for _, packet := range packets {
+		fmt.Printf("%-6d %-12s %-18s %-18s %-12s %-8d\n",
+			packet.Number,
+			packet.Timestamp.Format("15:04:05"),
+			packet.SourceIP,
+			packet.DestinationIP,
+			packet.Protocol,
+			packet.Length,
+		)
+	}
+
+	fmt.Println("\nTotal Packets:", len(packets))
 }
