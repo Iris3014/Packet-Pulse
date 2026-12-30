@@ -6,16 +6,20 @@ import (
 	"time"
 
 	"github.com/google/gopacket"
+	"github.com/google/gopacket/layers"
 	"github.com/google/gopacket/pcapgo"
 )
 
 type PacketInfo struct {
-	Number        int
-	Timestamp     time.Time
-	SourceIP      string
-	DestinationIP string
-	Protocol      string
-	Length        int
+	Number             int
+	Timestamp          time.Time
+	SourceIP           string
+	DestinationIP      string
+	SourcePort         uint16
+	DestinationPort    uint16
+	Protocol           string
+	ApplicationProtocol string
+	Length             int
 }
 
 func ReadPCAP(filePath string) ([]PacketInfo, error) {
@@ -44,7 +48,6 @@ func ReadPCAP(filePath string) ([]PacketInfo, error) {
 
 		packetNumber++
 		packet := gopacket.NewPacket(data, reader.LinkType(), gopacket.Default)
-
 		info := PacketInfo{
 			Number:    packetNumber,
 			Timestamp: captureInfo.Timestamp,
@@ -59,8 +62,31 @@ func ReadPCAP(filePath string) ([]PacketInfo, error) {
 			info.Protocol = network.LayerType().String()
 		}
 
-		if transport := packet.TransportLayer(); transport != nil {
-			info.Protocol = transport.LayerType().String()
+		if tcpLayer := packet.Layer(layers.LayerTypeTCP); tcpLayer != nil {
+			tcp := tcpLayer.(*layers.TCP)
+			info.Protocol = "TCP"
+			info.SourcePort = uint16(tcp.SrcPort)
+			info.DestinationPort = uint16(tcp.DstPort)
+		}
+
+		if udpLayer := packet.Layer(layers.LayerTypeUDP); udpLayer != nil {
+			udp := udpLayer.(*layers.UDP)
+			info.Protocol = "UDP"
+			info.SourcePort = uint16(udp.SrcPort)
+			info.DestinationPort = uint16(udp.DstPort)
+
+			switch {
+			case info.SourcePort == 2152 || info.DestinationPort == 2152:
+				info.ApplicationProtocol = "GTP-U"
+			case info.SourcePort == 8805 || info.DestinationPort == 8805:
+				info.ApplicationProtocol = "PFCP"
+			}
+		}
+
+		if packet.Layer(layers.LayerTypeICMPv4) != nil {
+			info.Protocol = "ICMPv4"
+		} else if packet.Layer(layers.LayerTypeICMPv6) != nil {
+			info.Protocol = "ICMPv6"
 		}
 
 		packets = append(packets, info)
