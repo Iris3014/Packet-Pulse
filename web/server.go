@@ -101,18 +101,16 @@ func analyzeUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	protocolCounts := make(map[string]int)
-	totalBytes := 0
-	for _, packet := range packets {
-		protocolCounts[packet.Protocol]++
-		totalBytes += packet.Length
-	}
+	stats := analyzer.AnalyzePackets(packets)
+	protocolCounts := stats.ProtocolCounts
 
 	writeJSON(w, http.StatusOK, analysisResponse{
 		Packets: packets,
 		TotalPackets: len(packets),
-		TotalBytes: totalBytes,
+		TotalBytes: stats.TotalBytes,
 		ProtocolCount: protocolCounts,
+		GTPUPackets: stats.GTPUPackets,
+		PFCPPackets: stats.PFCPPackets,
 	})
 }
 
