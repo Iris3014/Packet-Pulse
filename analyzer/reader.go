@@ -185,7 +185,7 @@ func DetectIssues(packets []PacketInfo) []Issue {
 			})
 		}
 
-		if packet.Protocol == "TCP" && packet.TCPFlags == "ACK" {
+		if packet.Protocol == "TCP" && strings.TrimSpace(packet.TCPFlags) == "ACK" {
 			key := packet.SourceIP + ":" + packet.SourcePort + ">" +
 				packet.DestinationIP + ":" + packet.DestinationPort + "|" + packet.Info
 			if previous, ok := seenTCP[key]; ok {
