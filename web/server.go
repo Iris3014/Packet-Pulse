@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"embed"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -13,6 +14,9 @@ import (
 
 	"github.com/Iris3014/Packet-Pulse/analyzer"
 )
+
+//go:embed index.html
+var assets embed.FS
 
 const maxUploadSize = 25 << 20
 
