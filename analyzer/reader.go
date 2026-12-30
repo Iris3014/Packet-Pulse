@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	"io"
+	"fmt"
 	"os"
 	"time"
 
@@ -68,12 +69,14 @@ func ReadPCAP(filePath string) ([]PacketInfo, error) {
 			udp := udpLayer.(*layers.UDP)
 			info.Protocol = "UDP"
 			info.SourcePort, info.DestinationPort = udp.SrcPort.String(), udp.DstPort.String()
+			if udp.SrcPort == 2152 || udp.DstPort == 2152 { info.Protocol = "GTP-U"; info.Info = "UDP port 2152 (GTP-U candidate; port-based identification)" }
+			if udp.SrcPort == 8805 || udp.DstPort == 8805 { info.Protocol = "PFCP"; info.Info = "UDP port 8805 (PFCP candidate; port-based identification)" }
 		}
 		if dnsLayer := packet.Layer(layers.LayerTypeDNS); dnsLayer != nil {
 			dns := dnsLayer.(*layers.DNS)
 			info.Protocol = "DNS"
 			if len(dns.Questions) > 0 { info.DNSQuery = string(dns.Questions[0].Name); info.Info = "Query: " + info.DNSQuery }
-			if dns.ResponseCode != layers.DNSResponseCodeNoErr { info.Info = "DNS response: " + dns.ResponseCode.String() }
+			if dns.ResponseCode != layers.DNSResponseCodeNoErr { info.Info = "DNS response: " + fmt.Sprintf("%d", dns.ResponseCode) }
 		}
 		if packet.Layer(layers.LayerTypeICMPv4) != nil { info.Protocol = "ICMPv4" }
 		if packet.Layer(layers.LayerTypeICMPv6) != nil { info.Protocol = "ICMPv6" }
