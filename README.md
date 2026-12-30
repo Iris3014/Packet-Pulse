@@ -65,3 +65,17 @@ Health endpoint: `GET /api/health`
 Analysis endpoint: `POST /api/analyze` using multipart form field `capture`.
 
 This UI branch is based on `main`; it currently displays the Phase 2 packet fields. Phase 3 port and GTP-U/PFCP details can be integrated after the Phase 3 PR is merged.
+
+
+## Wireshark verification
+
+The web dashboard includes a **Download for Wireshark** action. Select a PCAP file and download the original capture, then open that downloaded file in Wireshark. A browser page cannot directly launch a desktop application such as Wireshark.
+
+Useful Wireshark display filters:
+
+- `udp.port == 2152` — inspect UDP traffic on the commonly used GTP-U port.
+- `udp.port == 8805` — inspect UDP traffic on the commonly used PFCP port.
+- `dns` — show DNS packets.
+- `tcp` — show TCP packets.
+
+The GTP-U and PFCP filters are port-based inspection aids; PacketPulse does not yet decode the full protocol messages. Keep captures local and avoid publishing PCAP files that may contain private IP addresses or sensitive traffic.
