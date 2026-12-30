@@ -1,13 +1,15 @@
 package web
 
 import (
-	"embed"
 	"bytes"
+	"embed"
 	"encoding/json"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/Iris3014/Packet-Pulse/analyzer"
@@ -20,6 +22,7 @@ const maxUploadSize = 25 << 20
 
 type analysisResponse struct {
 	Packets []analyzer.PacketInfo `json:"packets"`
+	Issues []analyzer.Issue `json:"issues"`
 	TotalPackets int `json:"total_packets"`
 	TotalBytes int `json:"total_bytes"`
 	ProtocolCount map[string]int `json:"protocol_counts"`
@@ -28,96 +31,40 @@ type analysisResponse struct {
 func NewHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
+		if r.URL.Path != "/" { http.NotFound(w,r); return }
 		data, err := assets.ReadFile("index.html")
-		if err != nil {
-			http.Error(w, "dashboard asset unavailable", http.StatusInternalServerError)
-			return
-		}
-		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(data))
+		if err != nil { http.Error(w,"dashboard asset unavailable",500); return }
+		http.ServeContent(w,r,"index.html",time.Time{},bytes.NewReader(data))
 	})
-	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	mux.HandleFunc("/api/health", func(w http.ResponseWriter,r *http.Request) {
+		if r.Method != http.MethodGet { http.Error(w,"method not allowed",405); return }
+		writeJSON(w,200,map[string]string{"status":"ok"})
 	})
 	mux.HandleFunc("/api/analyze", analyzeUpload)
 	return mux
 }
 
-func analyzeUpload(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
-	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-		http.Error(w, "upload must be a PCAP file smaller than 25 MiB", http.StatusBadRequest)
-		return
-	}
-	if r.MultipartForm != nil {
-		defer r.MultipartForm.RemoveAll()
-	}
-
-	file, header, err := r.FormFile("capture")
-	if err != nil {
-		http.Error(w, "select a PCAP file using the capture field", http.StatusBadRequest)
-		return
-	}
+func analyzeUpload(w http.ResponseWriter,r *http.Request) {
+	if r.Method != http.MethodPost { http.Error(w,"method not allowed",405); return }
+	r.Body=http.MaxBytesReader(w,r.Body,maxUploadSize)
+	if err:=r.ParseMultipartForm(maxUploadSize); err!=nil { http.Error(w,"Upload must be a PCAP smaller than 25 MiB.",400); return }
+	if r.MultipartForm!=nil { defer r.MultipartForm.RemoveAll() }
+	file,header,err:=r.FormFile("capture")
+	if err!=nil { http.Error(w,"Choose a PCAP file first.",400); return }
 	defer file.Close()
-
-	ext := filepath.Ext(header.Filename)
-	if ext != ".pcap" && ext != ".PCAP" {
-		http.Error(w, "only classic .pcap files are supported in this version", http.StatusBadRequest)
-		return
-	}
-
-	temp, err := os.CreateTemp("", "packetpulse-*.pcap")
-	if err != nil {
-		http.Error(w, "could not prepare uploaded capture", http.StatusInternalServerError)
-		return
-	}
-	tempPath := temp.Name()
-	defer os.Remove(tempPath)
-
-	if _, err := io.Copy(temp, file); err != nil {
-		temp.Close()
-		http.Error(w, "could not save uploaded capture", http.StatusInternalServerError)
-		return
-	}
-	if err := temp.Close(); err != nil {
-		http.Error(w, "could not finish uploaded capture", http.StatusInternalServerError)
-		return
-	}
-
-	packets, err := analyzer.ReadPCAP(tempPath)
-	if err != nil {
-		http.Error(w, "could not parse PCAP: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	protocolCounts := make(map[string]int)
-	totalBytes := 0
-	for _, packet := range packets {
-		protocolCounts[packet.Protocol]++
-		totalBytes += packet.Length
-	}
-
-	writeJSON(w, http.StatusOK, analysisResponse{
-		Packets: packets,
-		TotalPackets: len(packets),
-		TotalBytes: totalBytes,
-		ProtocolCount: protocolCounts,
-	})
+	ext:=strings.ToLower(filepath.Ext(header.Filename))
+	if ext!=".pcap" { http.Error(w,"Only classic .pcap files are supported currently; PCAPNG support is not included yet.",400); return }
+	temp,err:=os.CreateTemp("","packetpulse-*.pcap")
+	if err!=nil { http.Error(w,"Could not prepare uploaded capture.",500); return }
+	path:=temp.Name(); defer os.Remove(path)
+	if _,err=io.Copy(temp,file); err!=nil { temp.Close(); http.Error(w,"Could not save uploaded capture.",500); return }
+	if err=temp.Close(); err!=nil { http.Error(w,"Could not finish uploaded capture.",500); return }
+	packets,err:=analyzer.ReadPCAP(path)
+	if err!=nil { http.Error(w,"Could not parse PCAP: "+err.Error(),400); return }
+	counts:=make(map[string]int); totalBytes:=0
+	for _,p:=range packets { counts[p.Protocol]++; totalBytes+=p.Length }
+	issues:=analyzer.DetectIssues(packets)
+	sort.SliceStable(issues,func(i,j int)bool { rank:=map[string]int{"high":0,"medium":1,"low":2}; return rank[issues[i].Severity]<rank[issues[j].Severity] })
+	writeJSON(w,200,analysisResponse{Packets:packets,Issues:issues,TotalPackets:len(packets),TotalBytes:totalBytes,ProtocolCount:counts})
 }
-
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
-}
+func writeJSON(w http.ResponseWriter,status int,value any) { w.Header().Set("Content-Type","application/json"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(value) }
