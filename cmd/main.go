@@ -34,7 +34,7 @@ func main() {
 		if appProtocol == "" {
 			appProtocol = "-"
 		}
-		fmt.Printf("%-5d %-10s %-18s %-18s %-8s %-7d %-7d %-10s %-6d\n",
+		fmt.Printf("%-5d %-10s %-18s %-18s %-8s %-7s %-7s %-10s %-6d\n",
 			packet.Number,
 			packet.Timestamp.Format("15:04:05"),
 			packet.SourceIP,
