@@ -17,11 +17,13 @@ func TestDetectIssuesReportsDecodeWarningAndLargeFrame(t *testing.T) {
 
 func TestDetectIssuesReportsRepeatedAckPattern(t *testing.T) {
 	packets := []PacketInfo{
-		{Number: 1, Protocol: "TCP", TCPFlags: "ACK ", SourceIP: "192.0.2.1", SourcePort: "1000", DestinationIP: "192.0.2.2", DestinationPort: "443", Info: "Seq=1 Ack=10"},
-		{Number: 2, Protocol: "TCP", TCPFlags: "ACK ", SourceIP: "192.0.2.1", SourcePort: "1000", DestinationIP: "192.0.2.2", DestinationPort: "443", Info: "Seq=1 Ack=10"},
+		{Number: 1, Protocol: "TCP", TCPFlags: "ACK ", SourceIP: "192.0.2.1", SourcePort: "1000", DestinationIP: "192.0.2.2", DestinationPort: "443", TCPAcknowledgment: 10, Info: "Seq=1 Ack=10"},
+		{Number: 2, Protocol: "TCP", TCPFlags: "ACK ", SourceIP: "192.0.2.1", SourcePort: "1000", DestinationIP: "192.0.2.2", DestinationPort: "443", TCPAcknowledgment: 10, Info: "Seq=1 Ack=10"},
+		{Number: 3, Protocol: "TCP", TCPFlags: "ACK ", SourceIP: "192.0.2.1", SourcePort: "1000", DestinationIP: "192.0.2.2", DestinationPort: "443", TCPAcknowledgment: 10, Info: "Seq=1 Ack=10"},
+		{Number: 4, Protocol: "TCP", TCPFlags: "ACK ", SourceIP: "192.0.2.1", SourcePort: "1000", DestinationIP: "192.0.2.2", DestinationPort: "443", TCPAcknowledgment: 10, Info: "Seq=1 Ack=10"},
 	}
 	issues := DetectIssues(packets)
-	if len(issues) != 1 || issues[0].PacketNumber != 2 { t.Fatalf("expected repeated ACK finding on packet 2, got %+v", issues) }
+	if len(issues) != 1 || issues[0].PacketNumber != 4 { t.Fatalf("expected repeated ACK finding on packet 4, got %+v", issues) }
 }
 
 func TestDetectIssuesEmptyCapture(t *testing.T) {
