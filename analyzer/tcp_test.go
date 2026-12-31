@@ -26,10 +26,11 @@ func TestDetectIssuesRequiresThreeDuplicateACKs(t *testing.T) {
 		tcpPacket(1, "192.0.2.2", "192.0.2.1", "443", "50000", 1, 500, "ACK", 0),
 		tcpPacket(2, "192.0.2.2", "192.0.2.1", "443", "50000", 1, 500, "ACK", 0),
 		tcpPacket(3, "192.0.2.2", "192.0.2.1", "443", "50000", 1, 500, "ACK", 0),
+		tcpPacket(4, "192.0.2.2", "192.0.2.1", "443", "50000", 1, 500, "ACK", 0),
 	}
 	issues := DetectIssues(packets)
-	if len(issues) != 1 || issues[0].Title != "Possible TCP duplicate ACK sequence" || issues[0].PacketNumber != 3 {
-		t.Fatalf("expected duplicate ACK finding on third ACK, got %#v", issues)
+	if len(issues) != 1 || issues[0].Title != "Possible TCP duplicate ACK sequence" || issues[0].PacketNumber != 4 {
+		t.Fatalf("expected duplicate ACK finding on fourth ACK, got %#v", issues)
 	}
 }
 
