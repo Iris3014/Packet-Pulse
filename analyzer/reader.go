@@ -230,10 +230,10 @@ func DetectIssues(packets []PacketInfo) []Issue {
 		if isPureACK && packet.TCPAcknowledgment != 0 {
 			ack := packet.TCPAcknowledgment
 			state.duplicateACKs[ack]++
-			if state.duplicateACKs[ack] >= 3 && !state.reportedACKs[ack] {
+			if state.duplicateACKs[ack] >= 4 && !state.reportedACKs[ack] {
 				issues = append(issues, Issue{
 					Severity: "medium", Title: "Possible TCP duplicate ACK sequence",
-					Description: "Three or more ACK-only packets in the same direction repeated the same acknowledgment number. This can be consistent with loss or reordering, but is not conclusive.",
+					Description: "An initial ACK followed by three or more ACK-only packets in the same direction repeated the same acknowledgment number. This can be consistent with loss or reordering, but is not conclusive.",
 					PacketNumber: packet.Number,
 					Evidence: fmt.Sprintf("ACK=%d repeated %d times in this direction", ack, state.duplicateACKs[ack]),
 				})
